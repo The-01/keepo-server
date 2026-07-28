@@ -1,7 +1,7 @@
 import YTDlpWrap from "yt-dlp-wrap";
 import { ResolvedVideo, VideoFormat } from "../types";
 
-const ytDlpWrap = new YTDlpWrap();
+const ytDlpWrap = new YTDlpWrap("/usr/local/bin/yt-dlp"); // <-- point at the baked-in binary
 
 export async function resolveVideo(url: string): Promise<ResolvedVideo> {
 	const raw = await ytDlpWrap.execPromise([url, "-j", "--no-warnings"]);
@@ -17,8 +17,6 @@ export async function resolveVideo(url: string): Promise<ResolvedVideo> {
 			hasAudio: f.acodec !== "none",
 			hasVideo: f.vcodec !== "none"
 		}))
-		// Keep only formats with both audio+video for simple single-file downloads,
-		// sorted best quality first
 		.filter((f: VideoFormat) => f.hasAudio && f.hasVideo)
 		.sort((a: VideoFormat, b: VideoFormat) => parseInt(b.quality) - parseInt(a.quality));
 
