@@ -13,8 +13,11 @@ resolveRouter.post("/resolve", async (req, res) => {
 	try {
 		const result = await resolveVideo(url);
 		res.json(result);
-	} catch (err) {
-		console.error("Resolve failed:", err);
-		res.status(422).json({ error: "Couldn't resolve this link. It may be private, deleted, or unsupported." });
+	} catch (err: any) {
+		console.error("Resolve failed:", err); // full error goes to SnapDeploy logs
+		res.status(422).json({
+			error: "Couldn't resolve this link.",
+			debug: err.message ?? String(err) // TEMPORARY — remove once fixed
+		});
 	}
 });
