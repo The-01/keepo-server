@@ -1,39 +1,29 @@
 import { Router } from "express";
-import { Readable } from "stream";
+import fs from "fs";
+import { downloadVideoFile } from "../services/ytdlp";
 
 export const downloadRouter = Router();
 
-downloadRouter.get("/proxy-download", async (req, res) => {
-	const { url, headers } = req.query;
+downloadRouter.get("/download", async (req, res) => {
+	const { sourceUrl, quality } = req.query;
 
-	if (!url || typeof url !== "string") {
-		return res.status(400).send("Missing url parameter.");
-	}
-
-	let parsedHeaders: Record<string, string> = {};
-	try {
-		parsedHeaders = headers ? JSON.parse(headers as string) : {};
-	} catch {
-		// ignore malformed headers
+	if (!sourceUrl || typeof sourceUrl !== "string") {
+		return res.status(400).send("sourceUrl is required.");
 	}
 
 	try {
-		const upstream = await fetch(url, { headers: parsedHeaders });
+		const filePath = await downloadVideoFile(sourceUrl, (quality as string) ?? "");
+		res.setHeader("Content-Type", "video/mp4");
 
-		if (!upstream.ok || !upstream.body) {
-			const bodyText = await upstream.text().catch(() => "(could not read body)");
-			console.error("Proxy upstream failed. Status:", upstream.status, upstream.statusText);
-			console.error("Upstream response body:", bodyText.slice(0, 500));
-			return res.status(502).send("Failed to fetch source video.");
-		}
-
-		res.setHeader("Content-Type", upstream.headers.get("content-type") || "video/mp4");
-		const contentLength = upstream.headers.get("content-length");
-		if (contentLength) res.setHeader("Content-Length", contentLength);
-
-		Readable.fromWeb(upstream.body as any).pipe(res);
+		const stream = fs.createReadStream(filePath);
+		stream.pipe(res);
+		stream.on("close", () => fs.unlink(filePath, () => {}));
+		stream.on("error", (err) => {
+			console.error("Stream error:", err);
+			if (!res.headersSent) res.status(500).send("Streaming failed.");
+		});
 	} catch (err) {
-		console.error("Proxy download error (network/fetch threw):", err);
-		res.status(500).send("Proxy download failed.");
+		console.error("yt-dlp download failed:", err);
+		res.status(500).send("Could not download this video.");
 	}
 });

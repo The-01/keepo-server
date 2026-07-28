@@ -1,7 +1,14 @@
 import YTDlpWrap from "yt-dlp-wrap";
+import path from "path";
+import fs from "fs";
 import { ResolvedVideo, VideoFormat } from "../types";
 
 const ytDlpWrap = new YTDlpWrap("/usr/local/bin/yt-dlp");
+const DOWNLOAD_DIR = "/tmp/keepo-downloads";
+
+if (!fs.existsSync(DOWNLOAD_DIR)) {
+	fs.mkdirSync(DOWNLOAD_DIR, { recursive: true });
+}
 
 export async function resolveVideo(url: string): Promise<ResolvedVideo> {
 	const raw = await ytDlpWrap.execPromise([url, "-j", "--no-warnings"]);
@@ -37,4 +44,22 @@ export async function resolveVideo(url: string): Promise<ResolvedVideo> {
 		sourceUrl: url,
 		formats
 	};
+}
+
+function matchFormatSelector(quality: string): string {
+	const height = parseInt(quality);
+	if (!isNaN(height)) return `best[height<=${height}]`;
+	return "best";
+}
+
+export async function downloadVideoFile(sourceUrl: string, formatQuality: string): Promise<string> {
+	const outputTemplate = path.join(DOWNLOAD_DIR, `${Date.now()}.%(ext)s`);
+
+	await ytDlpWrap.execPromise([sourceUrl, "-f", matchFormatSelector(formatQuality), "-o", outputTemplate, "--no-warnings"]);
+
+	const files = fs.readdirSync(DOWNLOAD_DIR).sort((a, b) => fs.statSync(path.join(DOWNLOAD_DIR, b)).mtimeMs - fs.statSync(path.join(DOWNLOAD_DIR, a)).mtimeMs);
+
+	if (!files.length) throw new Error("Download produced no file.");
+
+	return path.join(DOWNLOAD_DIR, files[0]);
 }
