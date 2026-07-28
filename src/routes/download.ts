@@ -13,7 +13,10 @@ downloadRouter.get("/download", async (req, res) => {
 
 	try {
 		const filePath = await downloadVideoFile(sourceUrl, (quality as string) ?? "");
+		const stats = fs.statSync(filePath);
+
 		res.setHeader("Content-Type", "video/mp4");
+		res.setHeader("Content-Length", stats.size.toString());
 
 		const stream = fs.createReadStream(filePath);
 		stream.pipe(res);
