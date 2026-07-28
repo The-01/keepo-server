@@ -14,14 +14,16 @@ downloadRouter.get("/proxy-download", async (req, res) => {
 	try {
 		parsedHeaders = headers ? JSON.parse(headers as string) : {};
 	} catch {
-		// ignore malformed headers, proceed with empty object
+		// ignore malformed headers
 	}
 
 	try {
 		const upstream = await fetch(url, { headers: parsedHeaders });
 
 		if (!upstream.ok || !upstream.body) {
-			console.error("Proxy upstream failed:", upstream.status);
+			const bodyText = await upstream.text().catch(() => "(could not read body)");
+			console.error("Proxy upstream failed. Status:", upstream.status, upstream.statusText);
+			console.error("Upstream response body:", bodyText.slice(0, 500));
 			return res.status(502).send("Failed to fetch source video.");
 		}
 
@@ -31,7 +33,7 @@ downloadRouter.get("/proxy-download", async (req, res) => {
 
 		Readable.fromWeb(upstream.body as any).pipe(res);
 	} catch (err) {
-		console.error("Proxy download error:", err);
+		console.error("Proxy download error (network/fetch threw):", err);
 		res.status(500).send("Proxy download failed.");
 	}
 });
