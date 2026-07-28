@@ -1,10 +1,11 @@
 export type VideoFormat = {
-	quality: string; // "1080p", "720p", "480p", "audio"
+	quality: string;
 	url: string;
-	ext: string; // "mp4", "m4a"
-	filesizeApprox: number | null; // bytes, null if unknown
+	ext: string;
+	filesizeApprox: number | null;
 	hasAudio: boolean;
 	hasVideo: boolean;
+	httpHeaders?: Record<string, string>;
 };
 
 export type ResolvedVideo = {

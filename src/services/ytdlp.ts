@@ -15,7 +15,8 @@ export async function resolveVideo(url: string): Promise<ResolvedVideo> {
 			ext: f.ext,
 			filesizeApprox: f.filesize ?? f.filesize_approx ?? 0,
 			hasAudio: f.acodec !== "none",
-			hasVideo: f.vcodec !== "none"
+			hasVideo: f.vcodec !== "none",
+			httpHeaders: f.http_headers ?? undefined
 		}));
 
 	// Dedupe by quality label — keep the largest file at each resolution
