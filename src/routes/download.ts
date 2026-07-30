@@ -1,6 +1,7 @@
 import { Router } from "express";
 import fs from "fs";
 import { downloadVideoFile } from "../services/ytdlp";
+import { uploadAndGetPublicUrl } from "../services/storage";
 
 export const downloadRouter = Router();
 
@@ -8,25 +9,19 @@ downloadRouter.get("/download", async (req, res) => {
 	const { sourceUrl, quality } = req.query;
 
 	if (!sourceUrl || typeof sourceUrl !== "string") {
-		return res.status(400).send("sourceUrl is required.");
+		return res.status(400).json({ error: "sourceUrl is required." });
 	}
 
+	let filePath: string | null = null;
+
 	try {
-		const filePath = await downloadVideoFile(sourceUrl, (quality as string) ?? "");
-		const stats = fs.statSync(filePath);
-
-		res.setHeader("Content-Type", "video/mp4");
-		res.setHeader("Content-Length", stats.size.toString());
-
-		const stream = fs.createReadStream(filePath);
-		stream.pipe(res);
-		stream.on("close", () => fs.unlink(filePath, () => {}));
-		stream.on("error", (err) => {
-			console.error("Stream error:", err);
-			if (!res.headersSent) res.status(500).send("Streaming failed.");
-		});
+		filePath = await downloadVideoFile(sourceUrl, (quality as string) ?? "");
+		const publicUrl = await uploadAndGetPublicUrl(filePath);
+		res.json({ downloadUrl: publicUrl });
 	} catch (err) {
-		console.error("yt-dlp download failed:", err);
-		res.status(500).send("Could not download this video.");
+		console.error("Download/upload failed:", err);
+		res.status(500).json({ error: "Could not download this video." });
+	} finally {
+		if (filePath) fs.unlink(filePath, () => {});
 	}
 });

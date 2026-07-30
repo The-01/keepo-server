@@ -10,9 +10,13 @@ if (!fs.existsSync(DOWNLOAD_DIR)) {
 	fs.mkdirSync(DOWNLOAD_DIR, { recursive: true });
 }
 
-// Shared flags: browser impersonation helps with Instagram/Facebook bot detection,
-// and trying multiple YouTube player clients improves odds against PO Token blocks.
-const COMMON_ARGS = ["--impersonate", "chrome", "--extractor-args", "youtube:player_client=web,mweb,android"];
+// Decode cookies from env var (base64) into a temp file at startup, if provided
+const COOKIES_PATH = "/tmp/youtube-cookies.txt";
+if (process.env.YT_COOKIES_B64) {
+	fs.writeFileSync(COOKIES_PATH, Buffer.from(process.env.YT_COOKIES_B64, "base64").toString("utf-8"));
+}
+
+const COMMON_ARGS = ["--impersonate", "chrome", "--extractor-args", "youtube:player_client=web,mweb,android", ...(process.env.YT_COOKIES_B64 ? ["--cookies", COOKIES_PATH] : [])];
 
 export async function resolveVideo(url: string): Promise<ResolvedVideo> {
 	const raw = await ytDlpWrap.execPromise([url, "-j", "--no-warnings", ...COMMON_ARGS]);
@@ -51,8 +55,10 @@ export async function resolveVideo(url: string): Promise<ResolvedVideo> {
 
 function matchFormatSelector(quality: string): string {
 	const height = parseInt(quality);
-	if (!isNaN(height)) return `best[height<=${height}]/best`; // fallback to `best` if no exact match
-	return "best";
+	if (!isNaN(height)) {
+		return `bestvideo[height<=${height}]+bestaudio/best[height<=${height}]/best`;
+	}
+	return "bestvideo+bestaudio/best";
 }
 
 export async function downloadVideoFile(sourceUrl: string, formatQuality: string): Promise<string> {
