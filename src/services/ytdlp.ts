@@ -10,8 +10,12 @@ if (!fs.existsSync(DOWNLOAD_DIR)) {
 	fs.mkdirSync(DOWNLOAD_DIR, { recursive: true });
 }
 
+// Shared flags: browser impersonation helps with Instagram/Facebook bot detection,
+// and trying multiple YouTube player clients improves odds against PO Token blocks.
+const COMMON_ARGS = ["--impersonate", "chrome", "--extractor-args", "youtube:player_client=web,mweb,android"];
+
 export async function resolveVideo(url: string): Promise<ResolvedVideo> {
-	const raw = await ytDlpWrap.execPromise([url, "-j", "--no-warnings"]);
+	const raw = await ytDlpWrap.execPromise([url, "-j", "--no-warnings", ...COMMON_ARGS]);
 	const data = JSON.parse(raw);
 
 	const allFormats: VideoFormat[] = (data.formats ?? [])
@@ -26,7 +30,6 @@ export async function resolveVideo(url: string): Promise<ResolvedVideo> {
 			httpHeaders: f.http_headers ?? undefined
 		}));
 
-	// Dedupe by quality label — keep the largest file at each resolution
 	const bestByQuality = new Map<string, VideoFormat>();
 	for (const format of allFormats) {
 		const existing = bestByQuality.get(format.quality);
@@ -48,14 +51,14 @@ export async function resolveVideo(url: string): Promise<ResolvedVideo> {
 
 function matchFormatSelector(quality: string): string {
 	const height = parseInt(quality);
-	if (!isNaN(height)) return `best[height<=${height}]`;
+	if (!isNaN(height)) return `best[height<=${height}]/best`; // fallback to `best` if no exact match
 	return "best";
 }
 
 export async function downloadVideoFile(sourceUrl: string, formatQuality: string): Promise<string> {
 	const outputTemplate = path.join(DOWNLOAD_DIR, `${Date.now()}.%(ext)s`);
 
-	await ytDlpWrap.execPromise([sourceUrl, "-f", matchFormatSelector(formatQuality), "-o", outputTemplate, "--no-warnings"]);
+	await ytDlpWrap.execPromise([sourceUrl, "-f", matchFormatSelector(formatQuality), "-o", outputTemplate, "--no-warnings", ...COMMON_ARGS]);
 
 	const files = fs.readdirSync(DOWNLOAD_DIR).sort((a, b) => fs.statSync(path.join(DOWNLOAD_DIR, b)).mtimeMs - fs.statSync(path.join(DOWNLOAD_DIR, a)).mtimeMs);
 
