@@ -16,7 +16,7 @@ if (process.env.YT_COOKIES_B64) {
 	fs.writeFileSync(COOKIES_PATH, Buffer.from(process.env.YT_COOKIES_B64, "base64").toString("utf-8"));
 }
 
-const COMMON_ARGS = ["--impersonate", "chrome", "--extractor-args", "youtube:player_client=web,mweb,android", ...(process.env.YT_COOKIES_B64 ? ["--cookies", COOKIES_PATH] : [])];
+const COMMON_ARGS = ["--impersonate", "chrome", "--extractor-args", "youtube:player_client=tv,web_safari", ...(process.env.YT_COOKIES_B64 ? ["--cookies", COOKIES_PATH] : [])];
 
 export async function resolveVideo(url: string): Promise<ResolvedVideo> {
 	const raw = await ytDlpWrap.execPromise([url, "-j", "--no-warnings", ...COMMON_ARGS]);
@@ -64,7 +64,7 @@ function matchFormatSelector(quality: string): string {
 export async function downloadVideoFile(sourceUrl: string, formatQuality: string): Promise<string> {
 	const outputTemplate = path.join(DOWNLOAD_DIR, `${Date.now()}.%(ext)s`);
 
-	await ytDlpWrap.execPromise([sourceUrl, "-f", matchFormatSelector(formatQuality), "-o", outputTemplate, "--no-warnings", ...COMMON_ARGS]);
+	await ytDlpWrap.execPromise([sourceUrl, "-f", matchFormatSelector(formatQuality), "--merge-output-format", "mp4", "-o", outputTemplate, "--no-warnings", ...COMMON_ARGS]);
 
 	const files = fs.readdirSync(DOWNLOAD_DIR).sort((a, b) => fs.statSync(path.join(DOWNLOAD_DIR, b)).mtimeMs - fs.statSync(path.join(DOWNLOAD_DIR, a)).mtimeMs);
 
