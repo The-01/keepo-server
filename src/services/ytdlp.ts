@@ -16,7 +16,7 @@ if (process.env.YT_COOKIES_B64) {
 	fs.writeFileSync(COOKIES_PATH, Buffer.from(process.env.YT_COOKIES_B64, "base64").toString("utf-8"));
 }
 
-const COMMON_ARGS = ["--impersonate", "chrome", "--extractor-args", "youtube:player_client=tv,web_safari", ...(process.env.YT_COOKIES_B64 ? ["--cookies", COOKIES_PATH] : [])];
+const COMMON_ARGS = ["--impersonate", "chrome", ...(process.env.YT_COOKIES_B64 ? ["--cookies", COOKIES_PATH] : [])];
 
 export async function resolveVideo(url: string): Promise<ResolvedVideo> {
 	const raw = await ytDlpWrap.execPromise([url, "-j", "--no-warnings", ...COMMON_ARGS]);
